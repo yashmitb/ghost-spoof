@@ -35,6 +35,33 @@ The downloads include the phone runtimes. No programming tools or Ghost account 
 - Honest disconnected/error states: lost connectivity never means “restored”.
 - No account, telemetry, analytics, or cloud location history.
 
+## Phone-only location (no computer attached)
+
+This fork adds one thing on top of upstream Ghost: pair the iPhone once over USB,
+then hold a fake location with **no computer attached**. Full guide:
+**[SPOOF.md](SPOOF.md)**.
+
+iOS drops a simulated location the moment the cable leaves, so the spoof can't live
+in Ghost. It lives in a phone app (**Locus**) that runs Apple's location sim
+on-device over a loopback VPN. Ghost's only job is to export the pairing file Locus
+needs. In the app: **Use iPhone without this computer** → **Create pairing file**.
+
+Needs iOS 17.4+ (built on iOS 26). Parts you'll need:
+
+- **Locus** (on-phone location sim) — https://github.com/ChrisMack32/Locus
+- **LocalDevVPN** (loopback tunnel) — App Store, or https://github.com/jkcoxson/LocalDevVPN
+- **Sideloadly** (installs Locus) — https://sideloadly.io
+
+Only use this on a phone you own or whose owner agreed — the pairing file is
+developer-level access. See [SPOOF.md](SPOOF.md) for setup, keep-alive, and revoke.
+
+## Credit
+
+Base app (USB/Wi-Fi spoofing, map, routes, saved places, the whole interface) is
+upstream **Ghost** by blueturboguy07 — https://github.com/blueturboguy07/ghost-location.
+This is a private fork off v0.1.6 that adds only the phone-only export above. See
+[FORK_NOTES.md](FORK_NOTES.md) for what changed.
+
 ## Development
 
 Use Node.js 24 LTS and npm. Python 3.12 or 3.13 is needed only to **build** the iPhone

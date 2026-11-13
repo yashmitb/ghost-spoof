@@ -195,10 +195,11 @@ $('#app').innerHTML = `
     <ol class="wifi-steps">
       <li>Choose USB, connect and unlock your iPhone, and enable Developer Mode. Select it in the Phone menu.</li>
       <li>Create the pairing file below. Ghost mounts the developer image and pairs over USB with no prompt on the phone.</li>
-      <li>Install LocalDevVPN from the App Store. Sideload <a href="https://github.com/ChrisMack32/Locus" target="_blank" rel="noreferrer">Locus</a> with Sideloadly, SideStore or AltStore. A free Apple ID works; re-sign it every 7 days.</li>
+      <li>Install LocalDevVPN from the App Store (search "LocalDevVPN") (fallback IPA: <a href="https://github.com/jkcoxson/LocalDevVPN" target="_blank" rel="noreferrer">jkcoxson/LocalDevVPN</a>). Sideload <a href="https://github.com/ChrisMack32/Locus/releases" target="_blank" rel="noreferrer">Locus</a> with <a href="https://sideloadly.io" target="_blank" rel="noreferrer">Sideloadly</a>. Use the same Apple ID for both. Free Apple ID works; re-sign every 7 days.</li>
       <li>AirDrop the file to the iPhone and save it to Files. In Locus, open Settings and import it.</li>
       <li>In LocalDevVPN, set Device IP to 10.7.0.1 and connect. Use 10.7.0.1 as the tunnel IP in Locus. Set the first location while on Wi-Fi. After that, unplug and leave.</li>
     </ol>
+    <p class="settings-note">Links: <a href="https://github.com/ChrisMack32/Locus/releases" target="_blank" rel="noreferrer">Locus</a> · LocalDevVPN (App Store) · <a href="https://sideloadly.io" target="_blank" rel="noreferrer">Sideloadly</a>. Full step-by-step guide with troubleshooting is in SPOOF.md in the Ghost repo.</p>
     <p id="phone-only-status" class="settings-note" role="status"></p>
     <div class="dialog-actions"><button id="export-pairing" class="primary-button"><span>Create pairing file</span>${icon('download')}</button></div>
     <p class="settings-note">After every iPhone restart, iOS unmounts the developer image. Plug in once and choose Prepare in Ghost before using Locus again. Locus holds the location only while it and LocalDevVPN keep running.</p>
