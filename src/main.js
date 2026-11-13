@@ -191,19 +191,64 @@ $('#app').innerHTML = `
 
   <dialog id="phone-only-dialog" class="sheet-dialog" aria-labelledby="phone-only-title">
     <div class="sheet-heading"><div><span class="eyebrow">iPhone · iOS 17.4+</span><h2 id="phone-only-title">Use without this computer</h2></div><button class="icon-button" data-close="phone-only-dialog" aria-label="Close phone-only setup">${icon('x')}</button></div>
-    <p class="sheet-intro">Pair once by cable. Ghost creates a pairing file that lets an app on the iPhone change its own location through LocalDevVPN. You can then unplug and use the phone anywhere.</p>
-    <ol class="wifi-steps">
-      <li>Choose USB, connect and unlock your iPhone, and enable Developer Mode. Select it in the Phone menu.</li>
-      <li>Create the pairing file below. Ghost mounts the developer image and pairs over USB with no prompt on the phone.</li>
-      <li>Install LocalDevVPN from the App Store (search "LocalDevVPN") (fallback IPA: <a href="https://github.com/jkcoxson/LocalDevVPN" target="_blank" rel="noreferrer">jkcoxson/LocalDevVPN</a>). Sideload <a href="https://github.com/ChrisMack32/Locus/releases" target="_blank" rel="noreferrer">Locus</a> with <a href="https://sideloadly.io" target="_blank" rel="noreferrer">Sideloadly</a>. Use the same Apple ID for both. Free Apple ID works; re-sign every 7 days.</li>
-      <li>AirDrop the file to the iPhone and save it to Files. In Locus, open Settings and import it.</li>
-      <li>In LocalDevVPN, set Device IP to 10.7.0.1 and connect. Use 10.7.0.1 as the tunnel IP in Locus. Set the first location while on Wi-Fi. After that, unplug and leave.</li>
-    </ol>
-    <p class="settings-note">Links: <a href="https://github.com/ChrisMack32/Locus/releases" target="_blank" rel="noreferrer">Locus</a> · LocalDevVPN (App Store) · <a href="https://sideloadly.io" target="_blank" rel="noreferrer">Sideloadly</a>. Full step-by-step guide with troubleshooting is in SPOOF.md in the Ghost repo.</p>
-    <p id="phone-only-status" class="settings-note" role="status"></p>
-    <div class="dialog-actions"><button id="export-pairing" class="primary-button"><span>Create pairing file</span>${icon('download')}</button></div>
-    <p class="settings-note">After every iPhone restart, iOS unmounts the developer image. Plug in once and choose Prepare in Ghost before using Locus again. Locus holds the location only while it and LocalDevVPN keep running.</p>
-    <p class="settings-note">The file contains a private key with developer access to this iPhone. Keep it private. To revoke it, use Settings → General → Transfer or Reset iPhone → Reset → Reset Location &amp; Privacy.</p>
+    <p class="sheet-intro">Pair once by cable. Ghost makes a pairing file that lets an app on the iPhone change its own location through LocalDevVPN. Unplug and use the phone anywhere. Follow the steps in order.</p>
+    <div class="wizard">
+      <div class="wizard-progress"><span id="phone-step-count" class="eyebrow">Step 1 of 7</span><div id="phone-dots" class="wizard-dots"></div></div>
+
+      <section class="wizard-step" data-step="1">
+        <h3 class="wizard-title">Install Sideloadly on the Mac</h3>
+        <p>Sideloadly installs the Locus app onto the iPhone. Download it, then install Apple's <strong>iTunes</strong> and <strong>iCloud</strong> so it can see and sign to the phone.</p>
+        <p class="wizard-tip">First open: right-click the app and choose <strong>Open</strong> — it is unsigned, so a double-click is blocked.</p>
+        <div class="link-row"><a class="secondary-button compact" href="https://sideloadly.io" target="_blank" rel="noreferrer"><span>Download Sideloadly</span>${icon('arrow-up-right')}</a></div>
+      </section>
+
+      <section class="wizard-step" data-step="2" hidden>
+        <h3 class="wizard-title">Get the two phone apps</h3>
+        <p><strong>Locus</strong> runs the location sim on the phone. <strong>LocalDevVPN</strong> opens the local tunnel it needs.</p>
+        <p>Download the Locus <code>.ipa</code> from Releases. Get LocalDevVPN from the App Store (search "LocalDevVPN"). If it later won't open the tunnel, sideload the fallback IPA with the <strong>same Apple ID</strong> as Locus.</p>
+        <div class="link-row"><a class="secondary-button compact" href="https://github.com/ChrisMack32/Locus/releases" target="_blank" rel="noreferrer"><span>Locus .ipa</span>${icon('arrow-up-right')}</a><a class="secondary-button compact" href="https://github.com/jkcoxson/LocalDevVPN" target="_blank" rel="noreferrer"><span>LocalDevVPN fallback</span>${icon('arrow-up-right')}</a></div>
+      </section>
+
+      <section class="wizard-step" data-step="3" hidden>
+        <h3 class="wizard-title">Prepare the iPhone</h3>
+        <p>Plug in with a USB <strong>data</strong> cable. Unlock, tap <strong>Trust This Computer</strong>, enter the passcode.</p>
+        <p>On the phone: Settings → Privacy &amp; Security → <strong>Developer Mode</strong> → on → restart and confirm.</p>
+        <p>Choose USB in Ghost and pick this iPhone in the Phone menu.</p>
+      </section>
+
+      <section class="wizard-step" data-step="4" hidden>
+        <h3 class="wizard-title">Sideload Locus</h3>
+        <p>Open Sideloadly, pick the phone, drag in <code>Locus-1.0.2.ipa</code>. Enter your Apple ID and click <strong>Start</strong>.</p>
+        <p class="wizard-tip">Apple ID has two-factor on? Make an <strong>app-specific password</strong> and use that instead of your real one.</p>
+        <p>Then on the phone: Settings → General → <strong>VPN &amp; Device Management</strong> → tap your Apple ID → <strong>Trust</strong>. Use the same Apple ID for Locus and a sideloaded LocalDevVPN.</p>
+        <div class="link-row"><a class="secondary-button compact" href="https://appleid.apple.com" target="_blank" rel="noreferrer"><span>App-specific password</span>${icon('arrow-up-right')}</a></div>
+      </section>
+
+      <section class="wizard-step" data-step="5" hidden>
+        <h3 class="wizard-title">Create the pairing file</h3>
+        <p>Ghost mounts the developer image and pairs over USB — no prompt on the phone. Save the file where you can AirDrop it.</p>
+        <p id="phone-only-status" class="settings-note" role="status"></p>
+        <div class="dialog-actions"><button id="export-pairing" class="primary-button inline"><span>Create pairing file</span>${icon('download')}</button></div>
+      </section>
+
+      <section class="wizard-step" data-step="6" hidden>
+        <h3 class="wizard-title">Load it on the phone</h3>
+        <p>AirDrop the file to the iPhone and save it to <strong>Files</strong>. In Locus → Settings → <strong>import pairing file</strong>, set tunnel IP <code>10.7.0.1</code>.</p>
+        <p>Open LocalDevVPN, set <strong>Device IP = <code>10.7.0.1</code></strong>, Connect, allow the VPN prompt. The status bar shows a <strong>VPN</strong> badge.</p>
+      </section>
+
+      <section class="wizard-step" data-step="7" hidden>
+        <h3 class="wizard-title">Spoof, then keep it alive</h3>
+        <p>On Wi-Fi with the VPN connected: drop a pin in Locus → <strong>Teleport</strong>. Unplug — it holds on cellular.</p>
+        <p class="wizard-tip">Locus + LocalDevVPN must stay running or iOS reverts. After a phone restart, plug in and run <strong>Prepare</strong>. Free Apple ID: re-sign every 7 days.</p>
+        <p class="settings-note">The file carries a private key with developer access to this iPhone — keep it private. Revoke: Settings → General → Transfer or Reset iPhone → Reset → Reset Location &amp; Privacy.</p>
+      </section>
+
+      <div class="wizard-nav">
+        <button id="phone-back" class="secondary-button compact"><span>${icon('chevron-left')}Back</span></button>
+        <button id="phone-next" class="primary-button inline"><span>Next</span>${icon('arrow-right')}</button>
+      </div>
+    </div>
   </dialog>
 
   <dialog id="settings-dialog" class="sheet-dialog" aria-labelledby="settings-title">
@@ -512,11 +557,20 @@ function renderConnections() {
   $('#wifi-android').hidden = $('#wifi-phone').value !== 'android';
 }
 
+const PHONE_STEPS = 7;
+let phoneStep = 1;
+
 function renderPhoneOnly() {
   const device = state.devices.find(phone => phone.id === selectedDeviceId);
   const usable = device?.platform === 'ios' && device.connection === 'usb' && ['ready', 'setup-required'].includes(device.state);
   $('#export-pairing').disabled = pending || state.busy || !usable;
   $('#phone-only-status').textContent = pending || state.busy ? 'Working with the iPhone… keep it unlocked.' : usable ? `Ready to pair ${device.name || 'this iPhone'} over USB.` : (state.preferences.connection || 'usb') !== 'usb' ? 'Switch the connection to USB cable first.' : 'Connect an iPhone by USB and select it in the Phone menu.';
+  phoneStep = Math.min(Math.max(phoneStep, 1), PHONE_STEPS);
+  document.querySelectorAll('#phone-only-dialog .wizard-step').forEach(panel => { panel.hidden = Number(panel.dataset.step) !== phoneStep; });
+  $('#phone-step-count').textContent = `Step ${phoneStep} of ${PHONE_STEPS}`;
+  $('#phone-dots').innerHTML = Array.from({ length: PHONE_STEPS }, (_, i) => `<span class="wizard-dot${i + 1 === phoneStep ? ' current' : ''}${i + 1 < phoneStep ? ' done' : ''}"></span>`).join('');
+  $('#phone-back').disabled = phoneStep === 1;
+  $('#phone-next').hidden = phoneStep === PHONE_STEPS;
 }
 
 function render() { renderConnections(); renderPhoneOnly(); renderView(); renderDevices(); renderDestination(); renderActions(); renderRoute(); renderSaved(); renderSession(); renderRuntime(); renderSetup(); if ($('#onboarding-dialog').open) renderOnboarding(); paintIcons(); }
@@ -617,10 +671,12 @@ $('#connection-options').onclick = () => {
   $('#wifi-dialog').showModal();
 };
 $('#wifi-phone').onchange = renderConnections;
-$('#phone-only-options').onclick = () => { renderPhoneOnly(); paintIcons(); $('#phone-only-dialog').showModal(); };
+$('#phone-only-options').onclick = () => { phoneStep = 1; renderPhoneOnly(); paintIcons(); $('#phone-only-dialog').showModal(); };
+$('#phone-back').onclick = () => { phoneStep -= 1; renderPhoneOnly(); paintIcons(); };
+$('#phone-next').onclick = () => { phoneStep += 1; renderPhoneOnly(); paintIcons(); };
 $('#export-pairing').onclick = async () => {
   const result = await runOperation(() => api.exportPhonePairing(selectedDeviceId));
-  if (result?.saved) notify(`Saved ${result.fileName}. AirDrop it to the iPhone and import it in Locus.`);
+  if (result?.saved) { notify(`Saved ${result.fileName}. AirDrop it to the iPhone and import it in Locus.`); phoneStep = 6; renderPhoneOnly(); paintIcons(); }
 };
 $('#wifi-dialog').addEventListener('close', () => { $('#wifi-pair-code').value = ''; });
 document.querySelectorAll('[data-connection]').forEach(button => {

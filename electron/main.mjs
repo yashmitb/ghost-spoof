@@ -18,7 +18,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'ghost', privileges: { standard:
 
 let window, controller, poll, wakeLock, quitting = false, quitPending = false;
 const geocoder = new Geocoder();
-const allowedExternal = new Set(['github.com', 'developer.android.com', 'developer.apple.com', 'support.apple.com', 'www.openstreetmap.org', 'openstreetmap.org', 'photon.komoot.io', 'doronz88.github.io']);
+const allowedExternal = new Set(['github.com', 'developer.android.com', 'developer.apple.com', 'support.apple.com', 'www.openstreetmap.org', 'openstreetmap.org', 'photon.komoot.io', 'doronz88.github.io', 'sideloadly.io', 'appleid.apple.com', 'apps.apple.com']);
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { window?.show(); window?.focus(); });
