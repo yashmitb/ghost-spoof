@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('ghost', Object.freeze({
   connectWifi: value => invoke('connectWifi', value),
   scanDevices: () => invoke('scanDevices'),
   prepareDevice: id => invoke('prepareDevice', id),
+  exportPhonePairing: id => invoke('exportPhonePairing', id),
   applyLocation: point => invoke('applyLocation', point),
   stopLocation: () => invoke('stopLocation'),
   getRoute: () => invoke('getRoute'),

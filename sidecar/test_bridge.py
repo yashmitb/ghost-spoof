@@ -350,5 +350,88 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(lockdown.__aexit__.await_count, 2)
 
 
+class PhonePairingTests(unittest.IsolatedAsyncioTestCase):
+    udid = "00008030-0000000000000001"
+
+    def lockdown(self):
+        lockdown = AsyncMock()
+        lockdown.all_values = {"DeviceName": "Test iPhone"}
+        lockdown.__aenter__.return_value = lockdown
+        services = []
+        async def start_service(name):
+            self.assertEqual(name, "com.apple.dt.remotepairingdeviced.lockdown")
+            service = SimpleNamespace(reader=object(), writer=object(), close=AsyncMock())
+            services.append(service)
+            return service
+        lockdown.start_lockdown_service = start_service
+        return lockdown, services
+
+    def test_identifier_is_stable_and_separate_from_host_cache(self):
+        first = bridge_module.phone_pairing_identifier()
+        self.assertEqual(first, bridge_module.phone_pairing_identifier())
+        self.assertEqual(first, first.upper())
+        from pymobiledevice3.pair_records import generate_host_id
+        self.assertNotEqual(first, generate_host_id())
+
+    def test_plist_matches_idevice_rppairing_file(self):
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        key = Ed25519PrivateKey.generate()
+        record = {"public_key": key.public_key().public_bytes_raw(), "private_key": key.private_bytes_raw()}
+        text = bridge_module.rppairing_plist(record, "ABC")
+        self.assertTrue(text.startswith("<?xml"))
+        parsed = bridge_module.plistlib.loads(text.encode())
+        self.assertEqual(set(parsed), {"public_key", "private_key", "identifier"})
+        self.assertEqual(parsed["identifier"], "ABC")
+        restored = Ed25519PrivateKey.from_private_bytes(parsed["private_key"])
+        self.assertEqual(restored.public_key().public_bytes_raw(), parsed["public_key"])
+
+    async def test_export_pairs_over_usb_and_verifies_new_record(self):
+        bridge = bridge_module.Bridge()
+        bridge.prepare = AsyncMock()
+        lockdown, services = self.lockdown()
+        verified_with = []
+        async def pair(self, autopair=True):
+            assert autopair
+            self.save_pair_record()
+            raise bridge_module.RemotePairingCompletedError()
+        async def validate(self):
+            verified_with.append((self.pair_record, self.identifier))
+            return True
+        with patch.object(bridge_module, "usb_lockdown", AsyncMock(return_value=lockdown)), \
+             patch.object(bridge_module.PhonePairing, "connect", pair), \
+             patch.object(bridge_module.PhonePairing, "_attempt_pair_verify", AsyncMock()), \
+             patch.object(bridge_module.PhonePairing, "_validate_pairing", validate):
+            result = await bridge.dispatch("export-pairing", {"udid": self.udid})
+        bridge.prepare.assert_awaited_once_with(self.udid)
+        parsed = bridge_module.plistlib.loads(result["plist"].encode())
+        self.assertEqual(result["deviceName"], "Test iPhone")
+        self.assertEqual(parsed["identifier"], bridge_module.phone_pairing_identifier())
+        self.assertEqual(verified_with, [({"public_key": parsed["public_key"], "private_key": parsed["private_key"]}, parsed["identifier"])])
+        self.assertEqual(len(services), 2)
+        for service in services:
+            service.close.assert_awaited_once()
+
+    async def test_export_rejects_record_the_phone_does_not_accept(self):
+        bridge = bridge_module.Bridge()
+        bridge.prepare = AsyncMock()
+        lockdown, _ = self.lockdown()
+        async def pair(self, autopair=True):
+            self.save_pair_record()
+            raise bridge_module.RemotePairingCompletedError()
+        with patch.object(bridge_module, "usb_lockdown", AsyncMock(return_value=lockdown)), \
+             patch.object(bridge_module.PhonePairing, "connect", pair), \
+             patch.object(bridge_module.PhonePairing, "_attempt_pair_verify", AsyncMock()), \
+             patch.object(bridge_module.PhonePairing, "_validate_pairing", AsyncMock(return_value=False)):
+            with self.assertRaisesRegex(RuntimeError, "rejected"):
+                await bridge.dispatch("export-pairing", {"udid": self.udid})
+
+    async def test_export_requires_usb(self):
+        bridge = bridge_module.Bridge()
+        bridge.prepare = AsyncMock()
+        with self.assertRaisesRegex(RuntimeError, "USB"):
+            await bridge.dispatch("export-pairing", {"udid": self.udid, "connection": "wifi"})
+        bridge.prepare.assert_not_awaited()
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -129,7 +129,7 @@ $('#app').innerHTML = `
       <div class="panel-scroll">
         <div class="panel-heading"><span class="eyebrow" id="panel-eyebrow">Location</span><h1 id="panel-title">Set a location</h1><p id="panel-subtitle">Choose a phone and a point on the map.</p></div>
         <div class="location-modes" role="group" aria-label="Location mode"><button data-location-mode="fixed" aria-pressed="true">Fixed location</button><button data-location-mode="route" aria-pressed="false">Route</button></div>
-        <section class="device-section" aria-labelledby="device-label"><div class="section-heading"><h2 id="device-label">Phone</h2><button id="scan-button" class="icon-button" aria-label="Refresh connected devices" title="Refresh connected devices">${icon('refresh-cw')}</button></div><div id="device-area"></div><button id="connection-options" class="setup-link">Connection: USB · Change</button></section>
+        <section class="device-section" aria-labelledby="device-label"><div class="section-heading"><h2 id="device-label">Phone</h2><button id="scan-button" class="icon-button" aria-label="Refresh connected devices" title="Refresh connected devices">${icon('refresh-cw')}</button></div><div id="device-area"></div><button id="connection-options" class="setup-link">Connection: USB · Change</button><button id="phone-only-options" class="setup-link">Use iPhone without this computer</button></section>
         <section class="destination-section" aria-labelledby="destination-label">
           <div class="section-heading"><h2 id="destination-label">Destination</h2><button id="save-button" class="icon-button" aria-label="Save selected place" title="Save selected place" disabled>${icon('bookmark')}</button></div>
           <div id="destination-summary"></div>
@@ -187,6 +187,22 @@ $('#app').innerHTML = `
     </div>
     <p class="settings-note">Allow Ghost and its device tools through your computer’s local-network/firewall prompts. Guest Wi-Fi, client isolation and some VPNs can prevent devices from finding each other. Keep Ghost open; restore real location before disconnecting.</p>
     <div class="dialog-actions"><button id="wifi-refresh" class="primary-button">Refresh phones</button></div>
+  </dialog>
+
+  <dialog id="phone-only-dialog" class="sheet-dialog" aria-labelledby="phone-only-title">
+    <div class="sheet-heading"><div><span class="eyebrow">iPhone · iOS 17.4+</span><h2 id="phone-only-title">Use without this computer</h2></div><button class="icon-button" data-close="phone-only-dialog" aria-label="Close phone-only setup">${icon('x')}</button></div>
+    <p class="sheet-intro">Pair once by cable. Ghost creates a pairing file that lets an app on the iPhone change its own location through LocalDevVPN. You can then unplug and use the phone anywhere.</p>
+    <ol class="wifi-steps">
+      <li>Choose USB, connect and unlock your iPhone, and enable Developer Mode. Select it in the Phone menu.</li>
+      <li>Create the pairing file below. Ghost mounts the developer image and pairs over USB with no prompt on the phone.</li>
+      <li>Install LocalDevVPN from the App Store. Sideload <a href="https://github.com/ChrisMack32/Locus" target="_blank" rel="noreferrer">Locus</a> with Sideloadly, SideStore or AltStore. A free Apple ID works; re-sign it every 7 days.</li>
+      <li>AirDrop the file to the iPhone and save it to Files. In Locus, open Settings and import it.</li>
+      <li>In LocalDevVPN, set Device IP to 10.7.0.1 and connect. Use 10.7.0.1 as the tunnel IP in Locus. Set the first location while on Wi-Fi. After that, unplug and leave.</li>
+    </ol>
+    <p id="phone-only-status" class="settings-note" role="status"></p>
+    <div class="dialog-actions"><button id="export-pairing" class="primary-button"><span>Create pairing file</span>${icon('download')}</button></div>
+    <p class="settings-note">After every iPhone restart, iOS unmounts the developer image. Plug in once and choose Prepare in Ghost before using Locus again. Locus holds the location only while it and LocalDevVPN keep running.</p>
+    <p class="settings-note">The file contains a private key with developer access to this iPhone. Keep it private. To revoke it, use Settings → General → Transfer or Reset iPhone → Reset → Reset Location &amp; Privacy.</p>
   </dialog>
 
   <dialog id="settings-dialog" class="sheet-dialog" aria-labelledby="settings-title">
@@ -495,7 +511,14 @@ function renderConnections() {
   $('#wifi-android').hidden = $('#wifi-phone').value !== 'android';
 }
 
-function render() { renderConnections(); renderView(); renderDevices(); renderDestination(); renderActions(); renderRoute(); renderSaved(); renderSession(); renderRuntime(); renderSetup(); if ($('#onboarding-dialog').open) renderOnboarding(); paintIcons(); }
+function renderPhoneOnly() {
+  const device = state.devices.find(phone => phone.id === selectedDeviceId);
+  const usable = device?.platform === 'ios' && device.connection === 'usb' && ['ready', 'setup-required'].includes(device.state);
+  $('#export-pairing').disabled = pending || state.busy || !usable;
+  $('#phone-only-status').textContent = pending || state.busy ? 'Working with the iPhone… keep it unlocked.' : usable ? `Ready to pair ${device.name || 'this iPhone'} over USB.` : (state.preferences.connection || 'usb') !== 'usb' ? 'Switch the connection to USB cable first.' : 'Connect an iPhone by USB and select it in the Phone menu.';
+}
+
+function render() { renderConnections(); renderPhoneOnly(); renderView(); renderDevices(); renderDestination(); renderActions(); renderRoute(); renderSaved(); renderSession(); renderRuntime(); renderSetup(); if ($('#onboarding-dialog').open) renderOnboarding(); paintIcons(); }
 
 function openOnboarding() {
   surveyHost = state.preferences.hostPlatform || detectedHost;
@@ -593,6 +616,11 @@ $('#connection-options').onclick = () => {
   $('#wifi-dialog').showModal();
 };
 $('#wifi-phone').onchange = renderConnections;
+$('#phone-only-options').onclick = () => { renderPhoneOnly(); paintIcons(); $('#phone-only-dialog').showModal(); };
+$('#export-pairing').onclick = async () => {
+  const result = await runOperation(() => api.exportPhonePairing(selectedDeviceId));
+  if (result?.saved) notify(`Saved ${result.fileName}. AirDrop it to the iPhone and import it in Locus.`);
+};
 $('#wifi-dialog').addEventListener('close', () => { $('#wifi-pair-code').value = ''; });
 document.querySelectorAll('[data-connection]').forEach(button => {
   button.onclick = () => runOperation(() => api.setConnection(button.dataset.connection));

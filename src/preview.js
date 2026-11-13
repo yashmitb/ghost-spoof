@@ -31,6 +31,7 @@ export function createPreviewBridge() {
     setConnection: desktopOnly,
     connectWifi: desktopOnly,
     prepareDevice: desktopOnly,
+    exportPhonePairing: desktopOnly,
     applyLocation: desktopOnly,
     stopLocation: desktopOnly,
     getRoute: async () => null,

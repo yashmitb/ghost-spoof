@@ -387,3 +387,20 @@ test('Wi-Fi mode is explicit in discovery, set and restore requests', async () =
   h.reply(h.requests[2], {cleared: true}); await clearing;
   h.child.kill();
 });
+
+test('phone pairing export is USB-only and requires a plist reply', async () => {
+  const h = harness();
+  await assert.rejects(h.adapter.exportPairing({ ...device, connection: 'wifi' }), /USB/);
+  assert.equal(h.requests.length, 0);
+  const bad = h.adapter.exportPairing(device);
+  await new Promise(setImmediate);
+  assert.equal(h.requests[0].method, 'export-pairing');
+  assert.equal(h.requests[0].params.udid, device.serial);
+  h.reply(h.requests[0], { plist: 'not a plist' });
+  await assert.rejects(bad, /pairing record/);
+  const good = h.adapter.exportPairing(device);
+  await new Promise(setImmediate);
+  h.reply(h.requests[1], { plist: '<?xml version="1.0"?><plist></plist>', deviceName: 'Test' });
+  assert.equal((await good).deviceName, 'Test');
+  h.child.kill();
+});

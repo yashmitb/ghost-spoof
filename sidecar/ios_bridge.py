@@ -11,8 +11,11 @@ import importlib.metadata
 import json
 import logging
 import math
+import platform
+import plistlib
 import re
 import sys
+import uuid
 
 PROTOCOL_VERSION = 1
 PINNED_VERSION = "11.12.4"
@@ -28,7 +31,8 @@ from pymobiledevice3 import usbmux
 from pymobiledevice3.exceptions import AlreadyMountedError
 from pymobiledevice3.lockdown import create_using_usbmux, get_mobdev2_lockdowns
 from pymobiledevice3.remote import userspace_tunnel
-from pymobiledevice3.remote.tunnel_service import CoreDeviceTunnelProxy
+from pymobiledevice3.exceptions import RemotePairingCompletedError
+from pymobiledevice3.remote.tunnel_service import CoreDeviceTunnelProxy, RemotePairingLockdownService
 from pymobiledevice3.services.dvt.instruments.dvt_provider import DvtProvider
 from pymobiledevice3.services.dvt.instruments.location_simulation import LocationSimulation
 from pymobiledevice3.services.mobile_image_mounter import PersonalizedImageMounter, fetch_personalized_ddi
@@ -90,6 +94,37 @@ async def strict_usb_provider(serial, autopair, remotepairing_fallback=False):
 
 
 userspace_tunnel._create_no_root_tunnel_provider = strict_usb_provider
+
+
+def phone_pairing_identifier():
+    # Separate from the computer's own RemotePairing identity so the exported
+    # record can be replaced without touching pymobiledevice3's cache. Stable per
+    # computer, so exporting again re-registers the same host entry.
+    return str(uuid.uuid3(uuid.NAMESPACE_DNS, f"ghost-phone-pairing.{platform.node()}")).upper()
+
+
+class PhonePairing(RemotePairingLockdownService):
+    """RemotePairing over trusted USB lockdown. Records stay in memory, never in the host cache."""
+
+    def __init__(self, service, udid, identifier, record=None):
+        super().__init__(service, udid)
+        self.identifier = identifier
+        self._record = record
+        self.created = None
+
+    @property
+    def pair_record(self):
+        return self._record
+
+    def save_pair_record(self):
+        self.created = {"public_key": self.ed25519_private_key.public_key().public_bytes_raw(),
+                        "private_key": self.ed25519_private_key.private_bytes_raw()}
+
+
+def rppairing_plist(record, identifier):
+    # idevice RpPairingFile: Ed25519 host keys plus the identifier registered on the phone.
+    return plistlib.dumps({"public_key": record["public_key"], "private_key": record["private_key"],
+                           "identifier": identifier}, fmt=plistlib.FMT_XML).decode("ascii")
 
 
 class Bridge:
@@ -170,6 +205,35 @@ class Bridge:
                     with suppress(AlreadyMountedError):
                         await mounter.mount(image, manifest, trustcache)
         return {"ready": True, "message": "iPhone developer services are ready."}
+
+    async def export_pairing(self, udid):
+        if CONNECTION.get() != "usb":
+            raise RuntimeError("Connect this iPhone by USB to create a phone pairing file.")
+        # The phone-side app needs the developer image; mount it while the cable is here.
+        await self.prepare(udid)
+        identifier = phone_pairing_identifier()
+        async with await usb_lockdown(udid) as lockdown:
+            name = lockdown.all_values.get("DeviceName") or "iPhone"
+            pairing = PhonePairing(await lockdown.start_lockdown_service(PhonePairing.SERVICE_NAME), udid, identifier)
+            try:
+                await pairing.connect(autopair=True)
+            except RemotePairingCompletedError:
+                pass
+            finally:
+                await pairing.close()
+            if pairing.created is None:
+                raise RuntimeError("The iPhone did not complete RemotePairing. Unlock it and try again.")
+            # The device closes the channel after pair-setup; prove the new keys on a fresh one.
+            check = PhonePairing(await lockdown.start_lockdown_service(PhonePairing.SERVICE_NAME), udid, identifier, pairing.created)
+            try:
+                await check._attempt_pair_verify()
+                verified = await check._validate_pairing()
+            finally:
+                await check.close()
+            if not verified:
+                raise RuntimeError("The iPhone rejected the new pairing record. Unlock it and try again.")
+        return {"plist": rppairing_plist(pairing.created, identifier), "identifier": identifier, "deviceName": name,
+                "message": "Pairing file created. Import it into Locus on this iPhone."}
 
     async def connect(self, udid):
         if self.transport_error:
@@ -322,6 +386,8 @@ class Bridge:
                 return await self.enable_wifi(params.get("udid"))
             if method == "prepare":
                 return await self.prepare(params.get("udid"))
+            if method == "export-pairing":
+                return await self.export_pairing(params.get("udid"))
             if method == "set":
                 lat, lon = params.get("latitude"), params.get("longitude")
                 if (isinstance(lat, bool) or isinstance(lon, bool) or

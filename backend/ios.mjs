@@ -185,6 +185,12 @@ export class IosAdapter {
     return this.request('enable-wifi', this.deviceParams(device), 60_000);
   }
   async prepare(device) { return this.request('prepare', this.deviceParams(device), 180000); }
+  async exportPairing(device) {
+    if (device.connection !== 'usb') throw new Error('Connect this iPhone by USB to create a phone pairing file.');
+    const result = await this.request('export-pairing', this.deviceParams(device), 240000);
+    if (typeof result?.plist !== 'string' || !result.plist.includes('<plist')) throw new Error('The iPhone did not return a pairing record.');
+    return result;
+  }
   async set(device, { latitude, longitude, sessionId = null, reconnecting = false }) {
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
       throw new Error('Latitude or longitude is invalid.');

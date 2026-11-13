@@ -184,6 +184,17 @@ export class Controller extends EventEmitter {
       await this.scan();
     });
   }
+  async exportPhonePairing(id, save) {
+    let saved = null;
+    await this.exclusive(async () => {
+      const device = this.device(id);
+      if (device.platform !== 'ios' || device.connection !== 'usb') throw new Error('Select an iPhone connected by USB.');
+      const result = await this.adapters.ios.exportPairing(device);
+      saved = await save(result);
+      await this.scan();
+    });
+    return saved;
+  }
   async prepareDevice(id) {
     return this.exclusive(async () => {
       const device = this.device(id);

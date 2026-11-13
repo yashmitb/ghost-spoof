@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, protocol, net, session, dialog, Menu, shel
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import { Store } from '../backend/store.mjs';
 import { Controller } from '../backend/controller.mjs';
 import { Geocoder } from '../backend/geocoder.mjs';
@@ -59,6 +60,19 @@ async function boot() {
     connectWifi: value => controller.connectWifi(value),
     scanDevices: () => controller.scanDevices(),
     prepareDevice: id => controller.prepareDevice(id),
+    exportPhonePairing: id => controller.exportPhonePairing(id, async ({ plist, deviceName }) => {
+      const safeName = String(deviceName || 'iPhone').replace(/[^A-Za-z0-9 ._-]/g, '').trim().slice(0, 60) || 'iPhone';
+      const { canceled, filePath } = await dialog.showSaveDialog(window, {
+        title: 'Save phone pairing file',
+        defaultPath: path.join(app.getPath('downloads'), `${safeName} rp_pairing_file.plist`),
+        filters: [{ name: 'RPPairing file', extensions: ['plist'] }]
+      });
+      if (canceled || !filePath) return { saved: false };
+      // The file holds a private key that grants developer access to this iPhone.
+      await writeFile(filePath, plist, { mode: 0o600 });
+      shell.showItemInFolder(filePath);
+      return { saved: true, fileName: path.basename(filePath) };
+    }),
     applyLocation: value => controller.applyLocation(value),
     stopLocation: () => controller.stopLocation(),
     getRoute: () => controller.getRoute(),

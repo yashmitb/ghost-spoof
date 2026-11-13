@@ -398,3 +398,17 @@ test('a disconnected Android Wi-Fi session can reconnect through ADB before Rest
   assert.deepEqual(calls, ['192.168.1.20:40001']);
   assert.equal(c.state.session.deviceId, phone.id);
 });
+
+test('phone pairing export needs a USB iPhone and hands the record to the saver', async () => {
+  const { c, setDevices } = await fixture();
+  await assert.rejects(c.exportPhonePairing(phone.id, async () => ({ saved: true })), /iPhone connected by USB/);
+  const iphone = { ...phone, id: 'ios:00008030-0000000000000001', serial: '00008030-0000000000000001', platform: 'ios' };
+  const exported = [];
+  c.adapters.ios = { status: async () => ({ available: true }), list: async () => [], exportPairing: async device => { exported.push(device.id); return { plist: '<plist/>', deviceName: 'Test' }; } };
+  setDevices([iphone]);
+  await c.scan();
+  const result = await c.exportPhonePairing(iphone.id, async record => ({ saved: true, name: record.deviceName }));
+  assert.deepEqual(result, { saved: true, name: 'Test' });
+  assert.deepEqual(exported, [iphone.id]);
+  assert.equal(c.state.busy, false);
+});
